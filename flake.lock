@@ -1394,11 +1394,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794399255,
-        "narHash": "sha256-J90W8sClD2OE/pNzXIk1sycsmgeW48yPAAmwvB56Qhg=",
+        "lastModified": 1795435606,
+        "narHash": "sha256-2IpB/rU+HYkPWXC+SskJWxNa7Hj5t6vvic2NMZsCeQY=",
         "ref": "refs/heads/main",
-        "rev": "84db49da1ddc6112a61fce64cf2137c260762e3a",
-        "revCount": 11,
+        "rev": "cf7c21aa9ef7692d9c8c4dfca84331a58ddfdeab",
+        "revCount": 12,
         "type": "git",
         "url": "ssh://git@github.com/jevy/task-snapshot"
       },
