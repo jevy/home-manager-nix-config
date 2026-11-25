@@ -156,11 +156,9 @@
 #     Control (`space --create` needs SIP off) and macOS renumbers them if
 #     reordered.
 #   * KEYBINDINGS LIVE IN skhd, a second daemon.
-#   * ACCESSIBILITY IS GRANTED PER STORE PATH. Every yabai change — INCLUDING
-#     EVERY EDIT TO THE PATCH — produces a new path and the grant must be
-#     re-given in System Settings. This was already the single most annoying
-#     ongoing cost; the fork makes it fire on layout changes too. Budget for
-#     it on every iteration of the fork.
+#   * ACCESSIBILITY USED TO DIE ON EVERY REBUILD (new store path, ad-hoc
+#     cdhash). Fixed by signedDir/tccSign below: the agents run re-signed
+#     copies at a fixed path, so the grant is given ONCE.
 #   * "DISPLAYS HAVE SEPARATE SPACES" MUST BE ON (set declaratively below;
 #     needs a log out; does NOT roll back — nix-darwin defaults are
 #     write-only).
@@ -192,11 +190,10 @@
 #
 #   1. In modules/hosts/mac-work/default.nix set `windowManager = "yabai";`,
 #      then `rebuildhm`. Never import this AND aerospace.
-#   2. GRANT ACCESSIBILITY TO BOTH BINARIES by hand (System Settings ->
-#      Privacy & Security; skhd may also need Input Monitoring). Point the
-#      dialog at `readlink -f "$(which yabai)"` / `... skhd`. RE-DO THE yabai
-#      GRANT AFTER EVERY PATCH EDIT — new store path, dead grant, and the
-#      only symptom is a daemon that starts and manages nothing.
+#   2. GRANT ACCESSIBILITY ONCE to /usr/local/libexec/tcc-signed/yabai and
+#      .../skhd (skhd may also need Input Monitoring). Never grant a /nix
+#      path or /bin/sh. Survives rebuilds; only deleting /var/db/tcc-codesign
+#      (the signing cert) invalidates it.
 #   3. LOG OUT AND BACK IN (spans-displays, first setup only). If yabai seems
 #      installed-but-dead, read /tmp/yabai_$USER.err.log — the launchd agent
 #      now has a StandardErrorPath (set below), which the shell-snap era
@@ -247,7 +244,7 @@
 #     boot-time parse. Structurally fixed below (mkForce plists the keymap by
 #     store path), `skhd --reload` is the manual escape hatch.
 #   * KEYS DO NOTHING AT ALL, yabai itself fine -> skhd's own grant died
-#     (Accessibility, plus Input Monitoring) on a store-path change. Read
+#     (Accessibility, plus Input Monitoring). Read
 #     /tmp/skhd_$USER.err.log — it exists for this, same as yabai's.
 #   * yabai DEAD, `failed to connect to socket` -> read /tmp/yabai_$USER.err.log
 #     (StandardErrorPath below). Accessibility grant and spans-displays are
@@ -317,6 +314,19 @@
         "-c"
         "/bin/wait4path /nix/store && exec ${lib.escapeShellArgs argv}"
       ];
+
+      # STABLE TCC IDENTITY. An ad-hoc signed store binary gets a cdhash
+      # designated requirement, so every rebuild (a nixpkgs bump alone does
+      # it) kills the Accessibility grant, KeepAlive respawns into a prompt
+      # loop, and System Settings collects one dead row per store path.
+      # Activation copies each binary to a fixed path and re-signs it with a
+      # persistent self-signed cert (pkgs/tcc-sign.sh, state in
+      # /var/db/tcc-codesign — never delete it, or every grant dies once).
+      # DR becomes `identifier X and certificate leaf = H"..."`: same path,
+      # same DR, grant survives. Grant the paths under signedDir, not /nix.
+      signedDir = "/usr/local/libexec/tcc-signed";
+      skhdPkg = config.services.skhd.package;
+      tccSign = pkgs.writeShellScript "tcc-sign" (builtins.readFile ../../pkgs/tcc-sign.sh);
 
       # REBUILT UPSTREAM'S yabairc EXPRESSION, byte for byte — INCLUDING the
       # extraConfig tail — because the forced ProgramArguments below needs the
@@ -766,7 +776,7 @@
           # chord sent onward, and ⌘W is per-app: in Firefox it closes the
           # TAB. Less destructive than AeroSpace's real `close`; swap to
           # `cmd + shift - w` if window-close semantics matter more.
-          (bind mod "q" "skhd -k 'cmd - w'")
+          (bind mod "q" "${signedDir}/skhd -k 'cmd - w'")
 
           # DO NOT USE `yabai --restart-service` HERE — that drives yabai's
           # OWN plist (com.asmvik.yabai), not the nix-darwin agent, and at
@@ -913,8 +923,10 @@
       # agent sits at `spawn scheduled` and every command says `failed to
       # connect to socket`. Now the reason is one cat away.
       launchd.user.agents.yabai.serviceConfig.ProgramArguments = lib.mkForce (
-        waitForStore [ "${yabaiPkg}/bin/yabai" "-c" "${yabairc}" ]
+        waitForStore [ "${signedDir}/yabai" "-c" "${yabairc}" ]
       );
+      launchd.user.agents.yabai.serviceConfig.EnvironmentVariables.TCC_SIGNED_FROM = "${yabaiPkg}";
+      launchd.user.agents.yabai.serviceConfig.ThrottleInterval = 30;
 
       launchd.user.agents.yabai.serviceConfig.StandardErrorPath =
         "/tmp/yabai_jevin.err.log";
@@ -955,11 +967,21 @@
       # -c entirely.
       launchd.user.agents.skhd.serviceConfig.ProgramArguments = lib.mkForce (
         waitForStore [
-          "${config.services.skhd.package}/bin/skhd"
+          "${signedDir}/skhd"
           "-c"
           "${pkgs.writeText "skhdrc" keymap}"
         ]
       );
+      launchd.user.agents.skhd.serviceConfig.EnvironmentVariables.TCC_SIGNED_FROM = "${skhdPkg}";
+      launchd.user.agents.skhd.serviceConfig.ThrottleInterval = 30;
+
+      system.activationScripts.extraActivation.text = ''
+        echo "signing yabai + skhd into ${signedDir}..." >&2
+        HOME=/var/root TCC_SIGN_OUT=${signedDir} ${tccSign} \
+          yabai ${yabaiPkg}/bin/yabai \
+          skhd ${skhdPkg}/bin/skhd \
+          || echo "warning: tcc-sign failed; yabai/skhd may be stale or missing" >&2
+      '';
 
       # THE SAME LOG yabai GOT, for the same reason: skhd's own failures (a
       # keymap that will not parse, a dead Accessibility/Input Monitoring
@@ -1018,12 +1040,8 @@
           # indistinguishable from one that does not work.
         '';
 
-      # yabai must be pickable in the Accessibility dialog, and the Nix Apps
-      # aliaser only covers .app bundles — yabai is a bare binary, so the
-      # dialog is pointed at its store path by hand (`readlink -f $(which
-      # yabai)`). Listing the FORK here keeps `which yabai` resolving to the
-      # same binary the agent runs; the grant still dies on every version or
-      # patch bump.
+      # The FORK on PATH so the `yabai -m` client parses master_center. The
+      # client needs no grant; only the signedDir copies do.
       environment.systemPackages = [ yabaiPkg ];
     };
 }
