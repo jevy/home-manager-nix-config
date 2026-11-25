@@ -55,6 +55,9 @@ in
         # Selected by `windowManager` above — never both at once.
         darwin.${windowManager}
 
+        # Attention log fed by yabai signals; see modules/dev/focuslog.nix.
+        darwin.focuslog
+
         # Key-event viewers, for aiming AeroSpace bindings at a custom
         # keyboard layout. Diagnostic only — nothing starts at login.
         darwin.keyInspect
@@ -228,6 +231,7 @@ in
               homeManager.gitSpice
               homeManager.hunk
               homeManager.herdr
+              homeManager.focuslog
               homeManager.tuicr
               homeManager.clipboardCopy
               homeManager.flowgraph
