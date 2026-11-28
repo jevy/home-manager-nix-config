@@ -112,6 +112,7 @@ in
             homeManager.taskArchiver
             homeManager.taskCompletedStamp
             homeManager.taskSnapshot
+            homeManager.vidtree
             homeManager.frigateNotify
             homeManager.music
             homeManager.navidrome

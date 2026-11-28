@@ -9,10 +9,6 @@
         gimp
         discord
         obsidian
-        # Spike (2026-11-28): Scrivener-style corkboard/outliner for YouTube
-        # outlines. Its folder format (dirs = tree, NN-slug.md = cards) is
-        # what a Claude skill edits; the app must be closed while it does.
-        manuskript
         pavucontrol
         slack
         # google-chrome
@@ -166,18 +162,6 @@
 
 
       xdg.enable = true;
-      # nixpkgs' manuskript ships no .desktop file, so Noctalia's launcher
-      # (desktop entries, not $PATH) cannot see it. The package does carry the
-      # upstream icon under icons/Manuskript/, outside the XDG icon dirs.
-      xdg.desktopEntries.manuskript = {
-        name = "Manuskript";
-        genericName = "Writing outliner";
-        comment = "Scrivener-style outliner and corkboard";
-        exec = "manuskript %f";
-        icon = "${pkgs.manuskript}/icons/Manuskript/manuskript.svg";
-        categories = [ "Office" "WordProcessor" ];
-        terminal = false;
-      };
       xdg.portal = {
         enable = true;
         extraPortals = [

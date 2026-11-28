@@ -158,6 +158,13 @@
       url = "git+ssh://git@github.com/jevy/task-snapshot";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # vidtree — top-down outliner for YouTube videos (modules/dev/vidtree.nix).
+    # Private like task-snapshot: the repo carries nothing personal today, but
+    # the outlines it documents are. Same ssh consequence as task-snapshot.
+    vidtree = {
+      url = "git+ssh://git@github.com/jevy/vidtree";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     typestream = {
       url = "github:typestreamio/typestream/v0.3.6";
       inputs.nixpkgs.follows = "nixpkgs";
