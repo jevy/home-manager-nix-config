@@ -9,6 +9,10 @@
         gimp
         discord
         obsidian
+        # Spike (2026-11-28): Scrivener-style corkboard/outliner for YouTube
+        # outlines. Its folder format (dirs = tree, NN-slug.md = cards) is
+        # what a Claude skill edits; the app must be closed while it does.
+        manuskript
         pavucontrol
         slack
         # google-chrome
@@ -159,8 +163,6 @@
         enable = true;
         nix-direnv.enable = true;
       };
-
-      programs.qutebrowser.enable = true;
 
 
       xdg.enable = true;

@@ -75,7 +75,17 @@
         }
       );
       nixpkgs.overlays = [
-        (_final: _prev: { linux-firmware = clean.linux-firmware; })
+        (_final: _prev: {
+          linux-firmware = clean.linux-firmware;
+          # 2026-11-28: nixpkgs HEAD's aggregateModules (6bd75267, Oct 2026)
+          # expects a .ko.cer signing cert next to every module and a
+          # modules.cer from the kernel. The pinned kernel/ddcci above predate
+          # module signing, so HEAD's aggregator fails with
+          # "cannot stat .../modules.cer". Take the aggregator from the same
+          # pin as the kernel. Drop together with the pin.
+          # https://github.com/NixOS/nixpkgs/issues/575192
+          aggregateModules = clean.aggregateModules;
+        })
       ];
 
       # amdgpu.dcdebugmask=0x10: fix OLED/PSR screen flickering / display idle
