@@ -65,6 +65,9 @@ in
           # NFS mount declared by nixos.laptopBackup above)
           homeManager.laptopBackup
 
+          # wg-up / wg-down / wg-status aliases for nixos.wireguardHome above
+          homeManager.wireguardHome
+
           # Nightly restic backup of the lieer/notmuch Gmail mirror, to its own
           # repo on that same NFS mount (no nixos.* half -- the mount is
           # already declared by nixos.laptopBackup)
