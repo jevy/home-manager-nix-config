@@ -166,6 +166,18 @@
 
 
       xdg.enable = true;
+      # nixpkgs' manuskript ships no .desktop file, so Noctalia's launcher
+      # (desktop entries, not $PATH) cannot see it. The package does carry the
+      # upstream icon under icons/Manuskript/, outside the XDG icon dirs.
+      xdg.desktopEntries.manuskript = {
+        name = "Manuskript";
+        genericName = "Writing outliner";
+        comment = "Scrivener-style outliner and corkboard";
+        exec = "manuskript %f";
+        icon = "${pkgs.manuskript}/icons/Manuskript/manuskript.svg";
+        categories = [ "Office" "WordProcessor" ];
+        terminal = false;
+      };
       xdg.portal = {
         enable = true;
         extraPortals = [
