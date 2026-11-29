@@ -4,7 +4,7 @@ current painting, without a rebuild.
   theme-mode toggle | gruvbox | art | refresh | status
 
 Reaches only what can recolour live: Noctalia (custom palette), Hyprland
-borders (hyprctl keyword), ghostty (an optional config-file override plus a
+borders (hyprctl eval of an hl.config call), ghostty (an optional config-file override plus a
 reload), fuzzel (an optional override that define-menu passes as --config;
 fuzzel starts fresh each launch, so no reload) and Obsidian (a CSS snippet the vaults symlink to, empty in gruvbox
 mode, plus a snippet reload through obsidian-cli). Everything else stays
@@ -151,31 +151,34 @@ def hy3_tabs(c, rgb, primary, tertiary, focus):
     }
     out = {}
     for name, (bg, border, text) in slots.items():
-        k = f"plugin:hy3:tabs:colors:{name}"
+        k = f"plugin.hy3.tabs.colors.{name}"
         out |= {k: rgb(bg), f"{k}_border": rgb(border), f"{k}_text": rgb(text)}
     return out
 
 
-def hyprland_batch(c):
+def hyprland_lua(c):
+    # Hyprland 0.57 has no `hyprctl keyword`: options change through
+    # `hyprctl eval 'hl.config({...})'`. hl.config accepts dotted keys.
     rgb = lambda s: f"rgb({c[s][1:]})"  # noqa: E731
     primary, _, tertiary = roles(c)
     # Focus marks: gruvbox-art's vivid highlight when it wrote one (not for
     # gruvbox mode or a grey painting, where primary already stands apart).
     focus = "highlight" if "highlight" in c else primary
     settings = {
-        "decoration:shadow:color": f"rgba({c['base00'][1:]}99)",
-        "general:col.active_border": rgb(focus),
-        "general:col.inactive_border": rgb("base03"),
-        "group:col.border_inactive": rgb("base03"),
-        "group:col.border_active": rgb(focus),
-        "group:col.border_locked_active": rgb(tertiary),
-        "group:groupbar:text_color": rgb("base05"),
-        "group:groupbar:col.active": rgb(focus),
-        "group:groupbar:col.inactive": rgb("base03"),
-        "misc:background_color": rgb("base00"),
+        "decoration.shadow.color": f"rgba({c['base00'][1:]}99)",
+        "general.col.active_border": rgb(focus),
+        "general.col.inactive_border": rgb("base03"),
+        "group.col.border_inactive": rgb("base03"),
+        "group.col.border_active": rgb(focus),
+        "group.col.border_locked_active": rgb(tertiary),
+        "group.groupbar.text_color": rgb("base05"),
+        "group.groupbar.col.active": rgb(focus),
+        "group.groupbar.col.inactive": rgb("base03"),
+        "misc.background_color": rgb("base00"),
     }
     settings |= hy3_tabs(c, rgb, primary, tertiary, focus)
-    return ";".join(f"keyword {k} {v}" for k, v in settings.items())
+    fields = ", ".join(f'["{k}"] = "{v}"' for k, v in settings.items())
+    return f"hl.config({{ {fields} }})"
 
 
 def obsidian_reload():
@@ -236,7 +239,7 @@ def apply(mode):
         # Emptied, not removed: the vaults' snippet symlink points here.
         obsidian.write_text("")
         label = "gruvbox"
-    run("hyprctl", "--batch", hyprland_batch(c))
+    run("hyprctl", "eval", hyprland_lua(c))
     run("bash", os.environ["THEME_MODE_GHOSTTY_RELOAD"])
     obsidian_reload()
     (STATE / "mode").write_text(mode + "\n")

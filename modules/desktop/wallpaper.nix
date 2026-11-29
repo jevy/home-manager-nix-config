@@ -276,8 +276,14 @@
           Install.WantedBy = [ "timers.target" ];
         };
 
+        # `mod` is the Lua local from modules/desktop/hyprland.nix.
         wayland.windowManager.hyprland.settings.bind = [
-          "$mod SHIFT, A, exec, systemctl --user start art-wallpaper.service"
+          {
+            _args = [
+              (lib.generators.mkLuaInline ''mod .. " + SHIFT + A"'')
+              (lib.generators.mkLuaInline ''hl.dsp.exec_cmd("systemctl --user start art-wallpaper.service")'')
+            ];
+          }
         ];
       })
     ];

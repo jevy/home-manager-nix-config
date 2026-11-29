@@ -40,7 +40,7 @@
         # on-resume won't fire and a key press wouldn't wake a blanked screen
         # (Hyprland's *_enables_dpms are off). Turn it on now; the new
         # instance blanks it again 180s later.
-        hyprctl dispatch dpms on >/dev/null 2>&1 || true
+        hyprctl dispatch 'hl.dsp.dpms({ action = "on" })' >/dev/null 2>&1 || true
       '';
     in
     {

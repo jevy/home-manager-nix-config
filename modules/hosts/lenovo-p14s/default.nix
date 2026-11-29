@@ -100,13 +100,18 @@ in
         ];
 
         # P14s OLED monitor: 2880x1800 @ 120Hz, scale 1.5 (→ 1920x1200 logical)
-        wayland.windowManager.hyprland.settings.monitor = lib.mkForce "eDP-1,2880x1800@120,0x0,1.5";
+        wayland.windowManager.hyprland.settings.monitor = lib.mkForce {
+          output = "eDP-1";
+          mode = "2880x1800@120";
+          position = "0x0";
+          scale = "1.5";
+        };
         # Override the defaults from modules/desktop/hyprland.nix so the
         # monitor-attach/detach/scale-toggle scripts use the right values.
         # Hyprland applies env entries in order; later entries win.
         wayland.windowManager.hyprland.settings.env = [
-          "HYPR_LAPTOP_MODE,2880x1800@120"
-          "HYPR_LAPTOP_SCALE,1.5"
+          { _args = [ "HYPR_LAPTOP_MODE" "2880x1800@120" ]; }
+          { _args = [ "HYPR_LAPTOP_SCALE" "1.5" ]; }
         ];
 
         # AMD GPU session variables
