@@ -848,7 +848,7 @@
           # check-further-callbacks matters as soon as there is more than one.
 
           # Pin workspaces to monitors — the declarative version of what
-          # hyprland.nix's monitorAttached script does imperatively (move
+          # hyprland.nix's monitor.added handler does imperatively (move
           # workspaces 1-6 to the external) and what its commented-out
           # `workspace = [...monitor:...]` block tried. Left empty because the
           # patterns are monitor names, which differ per dock; fill from

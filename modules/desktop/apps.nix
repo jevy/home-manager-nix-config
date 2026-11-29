@@ -89,7 +89,6 @@
         nethogs
         wl-screenrec
         hyprpicker
-        hyprland-monitor-attached
 
         # Ham radio rig control
         flrig

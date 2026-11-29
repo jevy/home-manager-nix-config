@@ -82,10 +82,6 @@
       ...
     }:
     let
-      # Runtime monitor override, written by the monitor scripts and loaded at
-      # the end of hyprland.lua (see extraConfig).
-      runtimeMonitorFile = "/tmp/hypr-monitors.lua";
-
       toLua = lib.generators.toLua { };
       lua = lib.generators.mkLuaInline;
     in
@@ -133,15 +129,19 @@
           # hl.plugin.hy3 appears only after the plugin loads (see `plugins`),
           # so look it up when the key is pressed, not while parsing.
           hy3 = expr: lua "function() return hl.dispatch(hl.plugin.hy3.${expr}) end";
+          brightness =
+            change:
+            lua ''
+              function()
+                local m = hl.get_monitor_at_cursor()
+                if m then hl.exec_cmd(${toLua "${brightnessAdjust} ${change} "} .. m.name) end
+              end'';
 
           brightnessAdjust = pkgs.writeShellScript "brightness-adjust" ''
+            # brightness-adjust <change> <monitor>. The bind passes the
+            # monitor under the cursor (not the focused window's).
             CHANGE=$1
-            # Determine monitor by cursor position, not window focus
-            CURSOR_X=$(hyprctl cursorpos -j | ${pkgs.jq}/bin/jq '.x')
-            CURSOR_Y=$(hyprctl cursorpos -j | ${pkgs.jq}/bin/jq '.y')
-            MONITOR=$(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r \
-              --argjson cx "$CURSOR_X" --argjson cy "$CURSOR_Y" \
-              '.[] | select(.x <= $cx and $cx < (.x + .width / .scale) and .y <= $cy and $cy < (.y + .height / .scale)) | .name')
+            MONITOR=$2
 
             case $MONITOR in
               eDP-1)
@@ -170,105 +170,6 @@
             esac
           '';
 
-          # Dynamic monitor config: a Lua file the main config dofile()s on
-          # every (re)load, so a reload keeps the docked layout. Lives in /tmp
-          # (cleared on reboot; rewritten by the startup monitor check). The
-          # scripts write it, then `hyprctl eval` the same file to apply it
-          # now: Hyprland 0.57 has no `hyprctl keyword`.
-
-          monitorAttached = pkgs.writeShellScript "monitor-attached" ''
-            JQ="${pkgs.jq}/bin/jq"
-            MONITOR="$1"
-            CONF="${runtimeMonitorFile}"
-
-            # Invalidate DDC bus cache on monitor change
-            rm -f /tmp/ddc-bus-*
-
-            # Get external monitor info
-            MONITOR_INFO=$(hyprctl monitors -j | $JQ -r ".[] | select(.name == \"$MONITOR\")")
-            MONITOR_DESC=$(echo "$MONITOR_INFO" | $JQ -r ".description")
-            MONITOR_WIDTH=$(echo "$MONITOR_INFO" | $JQ -r ".width")
-
-            # Laptop panel mode/scale come from Nix config via env (set in
-            # hyprland settings), so they survive stale runtime state.
-            LAPTOP_MODE="''${HYPR_LAPTOP_MODE}"
-            LAPTOP_SCALE="''${HYPR_LAPTOP_SCALE}"
-            LAPTOP_W="''${LAPTOP_MODE%x*}"
-            LAPTOP_LOGICAL=$(echo "$LAPTOP_W / $LAPTOP_SCALE" | ${pkgs.bc}/bin/bc -l | cut -d. -f1)
-
-            # Move workspaces 1-6 to the newly attached monitor
-            for ws in 1 2 3 4 5 6; do
-              hyprctl dispatch "hl.dsp.workspace.move({ workspace = $ws, monitor = \"$MONITOR\" })"
-            done
-            # Switch to workspace 1 on the new monitor
-            hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })'
-
-            # Detect ultrawide: Dell U4924DW or any 5120-width monitor
-            if echo "$MONITOR_DESC" | grep -qi "U4924DW" || [ "$MONITOR_WIDTH" = "5120" ]; then
-              ${pkgs.libnotify}/bin/notify-send "Monitor: Ultrawide" "Layout: master, ultrawide on top"
-              # Home setup: Ultrawide on TOP of laptop, master layout
-              # Center laptop below ultrawide
-              LAPTOP_X=$(( (5120 - LAPTOP_LOGICAL) / 2 ))
-              # Write conf for reload persistence
-              cat > "$CONF" <<MONEOF
-hl.config({ general = { layout = "master" } })
-hl.monitor({ output = "$MONITOR", mode = "5120x1440@60", position = "0x0", scale = "1" })
-hl.monitor({ output = "eDP-1", mode = "''${LAPTOP_MODE}", position = "''${LAPTOP_X}x1440", scale = "''${LAPTOP_SCALE}" })
-MONEOF
-            else
-              ${pkgs.libnotify}/bin/notify-send "Monitor: Portable" "Layout: hy3, external on right"
-              # Portable monitor setup: external on RIGHT of laptop
-              cat > "$CONF" <<MONEOF
-hl.config({ general = { layout = "hy3" } })
-hl.monitor({ output = "eDP-1", mode = "''${LAPTOP_MODE}", position = "0x0", scale = "''${LAPTOP_SCALE}" })
-hl.monitor({ output = "$MONITOR", mode = "preferred", position = "''${LAPTOP_LOGICAL}x0", scale = "1" })
-MONEOF
-            fi
-            # Apply immediately
-            hyprctl eval "$(cat "$CONF")"
-
-            # wallpaper.strategy = "static": hyprpaper needs a restart to
-            # cover a new monitor. No-op when the unit isn't running (the
-            # art strategies draw with quickshell, which follows screens).
-            systemctl --user try-restart hyprpaper.service 2>/dev/null || true
-          '';
-
-          monitorDetached = pkgs.writeShellScript "monitor-detached" ''
-            CONF="${runtimeMonitorFile}"
-            # Invalidate DDC bus cache on monitor change
-            rm -f /tmp/ddc-bus-*
-            # Reset to laptop-only layout using Nix-configured mode/scale
-            MODE="''${HYPR_LAPTOP_MODE}"
-            SCALE="''${HYPR_LAPTOP_SCALE}"
-            cat > "$CONF" <<MONEOF
-hl.config({ general = { layout = "hy3" } })
-hl.monitor({ output = "eDP-1", mode = "''${MODE}", position = "0x0", scale = "''${SCALE}" })
-MONEOF
-            # Re-assert eDP-1 with retries. On this AMD box the atomic DRM
-            # commit can transiently fail ("Device or resource busy") right
-            # after an unplug, so a single monitor rule can leave Hyprland with no
-            # live output — i.e. "Unplugged last monitor, entering an unsafe
-            # state". Retry (poking dpms) until eDP-1 is actually enabled.
-            for _ in 1 2 3 4 5 6 7 8 9 10; do
-              hyprctl eval "$(cat "$CONF")"
-              hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
-              UP=$(hyprctl monitors -j \
-                | ${pkgs.jq}/bin/jq '[.[] | select(.name == "eDP-1" and .disabled == false)] | length')
-              [ "$UP" = "1" ] && break
-              sleep 1
-            done
-            systemctl --user try-restart hyprpaper.service 2>/dev/null || true
-            # Hyprland only destroys an empty workspace when focus leaves it,
-            # so the empty ones migrated off the unplugged output linger in
-            # the bar. Touch each (numbered only, skips name:share) and return.
-            JQ="${pkgs.jq}/bin/jq"
-            CUR=$(hyprctl activeworkspace -j | $JQ .id)
-            for ws in $(hyprctl workspaces -j | $JQ -r --argjson cur "$CUR" \
-                '.[] | select(.windows == 0 and .id != $cur and (.name | test("^[0-9]+$"))) | .id'); do
-              hyprctl dispatch "hl.dsp.focus({ workspace = $ws })"
-            done
-            hyprctl dispatch "hl.dsp.focus({ workspace = $CUR })"
-          '';
           scaleToggle = pkgs.writeShellScript "scale-toggle" ''
             JQ="${pkgs.jq}/bin/jq"
             MODE="''${HYPR_LAPTOP_MODE}"
@@ -413,32 +314,6 @@ MONEOF
           myMenu = pkgs.writeShellScriptBin "my-menu" ''
             exec ${lib.getExe pkgs.wlr-which-key} ${whichKeyConfig}
           '';
-          # Daemon that warps the cursor to XWayland popups (Synology Drive,
-          # Zoom menus) when they open.  With follow_mouse=1, these popups
-          # spawn away from the cursor, immediately lose focus, and close.
-          # Warping the cursor keeps follow_mouse happy.
-          # Warp cursor to XWayland popups (Synology Drive, Zoom menus)
-          # when they open.  With follow_mouse=1, these popups spawn away
-          # from the cursor, immediately lose focus, and close.
-          popupFocusDaemon = pkgs.writeShellScript "popup-focus-daemon" ''
-            JQ="${pkgs.jq}/bin/jq"
-            SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
-            ${pkgs.socat}/bin/socat -u UNIX-CONNECT:"$SOCKET" - | while IFS= read -r line; do
-              case "$line" in
-                openwindow*cloud-drive-ui*|openwindow*menu\ window*)
-                  sleep 0.05
-                  ADDR="''${line#*>>}"
-                  ADDR="0x''${ADDR%%,*}"
-                  # Get window position and size, warp cursor to its center
-                  WIN=$(hyprctl clients -j | $JQ ".[] | select(.address == \"$ADDR\")")
-                  X=$(echo "$WIN" | $JQ '.at[0] + (.size[0] / 2) | floor')
-                  Y=$(echo "$WIN" | $JQ '.at[1] + (.size[1] / 2) | floor')
-                  [ "$X" != "null" ] && hyprctl dispatch "hl.dsp.cursor.move({ x = $X, y = $Y })"
-                  ;;
-              esac
-            done
-          '';
-
           timetaggerCtl = pkgs.writeShellApplication {
             name = "timetagger-ctl";
             runtimeInputs = with pkgs; [ curl jq coreutils gnused libnotify ];
@@ -660,6 +535,9 @@ MONEOF
                 # a screencast is detected, which doesn't reliably trigger for
                 # browser/meeting screenshare — so force it on always.
                 no_hardware_cursors = 1;
+                # Switching monitors by keyboard moves the pointer too, so
+                # follow_mouse doesn't snap focus back to the old screen.
+                warp_on_monitor_change = 1;
               };
 
               decoration = {
@@ -688,6 +566,8 @@ MONEOF
                 slave_count_for_center_master = 1;
                 new_status = "slave"; # New windows go to slave stack
                 smart_resizing = true;
+                # Closing a window hands focus back to the centred master.
+                focus_master_on_close = true;
               };
 
               input = {
@@ -717,6 +597,13 @@ MONEOF
               };
             };
 
+            # Touchpad: 3-finger horizontal swipe switches workspaces.
+            gesture = {
+              fingers = 3;
+              direction = "horizontal";
+              action = "workspace";
+            };
+
             # Prevent XWayland ghost windows (empty class+title) from stealing
             # focus, which causes popups in apps like Zoom and Synology Drive
             # to vanish when you try to mouse over them.
@@ -742,6 +629,21 @@ MONEOF
                 name = "libreoffice-no-fullscreen";
                 match.class = "^libreoffice.*$";
                 suppress_event = "fullscreen";
+              }
+              # Synology's tray popup is a Qt popup: it closes the moment it
+              # loses focus, and follow_mouse = 1 hands focus to whatever is
+              # under the pointer as soon as it leaves the popup. Hold focus on
+              # it while it exists; Qt still closes it on an outside click or
+              # Esc. Matched on title too, so the main Synology window (same
+              # class) doesn't trap focus.
+              {
+                name = "synology-tray-popup-stay-focused";
+                match = {
+                  class = "^cloud-drive-ui$";
+                  title = "^cloud-drive-ui$";
+                  float = true;
+                };
+                stay_focused = true;
               }
               # Keep the screenshare mirror floating so it's easy to place.
               {
@@ -876,8 +778,8 @@ MONEOF
               # external monitors via DDC/ddcutil, which the shells' brightness
               # IPC can't do. On noctalia it then calls `brightness-osd` with the
               # new value for an OSD; on legacy there is no brightness OSD.
-              (bind "code:232" (exec "${brightnessAdjust} -15"))
-              (bind "code:233" (exec "${brightnessAdjust} +15"))
+              (bind "code:232" (brightness "-15"))
+              (bind "code:233" (brightness "+15"))
 
               # Display
               (bind (modKey "S") (exec "${scaleToggle}"))
@@ -909,38 +811,172 @@ MONEOF
                   (lua ''
                     function()
                     ${lib.concatMapStrings (cmd: "  hl.exec_cmd(${toLua cmd})\n") [
-                      "${pkgs.hyprland-monitor-attached}/bin/hyprland-monitor-attached ${monitorAttached} ${monitorDetached}"
-                      # Run initial setup based on current monitor state (hyprland-monitor-attached only handles events)
-                      "sh -c 'sleep 3; ext=$(hyprctl monitors -j | ${pkgs.jq}/bin/jq -r \".[] | select(.name != \\\"eDP-1\\\") | .name\" | head -1); if [ -n \"$ext\" ]; then ${monitorAttached} \"$ext\"; else ${monitorDetached}; fi'"
                       "${pkgs.synology-drive-client}/bin/synology-drive"
                       "${pkgs.blueman}/bin/blueman-applet"
-                      "${popupFocusDaemon}"
                     ]}end'')
                 ];
               }
             ];
           };
 
-          # Appended after settings, so the runtime monitor rules override the
-          # default monitor above on every (re)load.
+          # Appended after settings (so after hl.env: the laptop mode/scale
+          # below are read back with os.getenv, keeping the per-host override
+          # in one place).
           extraConfig = ''
             -- hy3 options exist only once the plugin has loaded (see `plugins`).
             if hl.plugin.hy3 then
               hl.config(${toLua { plugin.hy3 = hy3Options; }})
             end
 
-            -- Docked/undocked monitor layout written by the monitor scripts.
-            -- Missing after a reboot (it lives in /tmp); the startup check
-            -- rewrites it.
+            ---------------------------------------------------------------
+            -- Monitor layout and hotplug.
+            --
+            -- HISTORY: this used to be the hyprland-monitor-attached daemon
+            -- (socket2 -> monitor-attached / monitor-detached shell scripts),
+            -- a `sleep 3` startup check for an already-plugged screen, and a
+            -- /tmp/hypr-monitors.lua file the scripts wrote so a reload kept
+            -- the docked layout. Hyprland 0.57 emits monitor.added for every
+            -- output as it connects (startup included), and this file reruns
+            -- on reload with hl.get_monitors() already populated, so all of
+            -- that is now the handlers below.
+            ---------------------------------------------------------------
             do
-              local path = ${toLua runtimeMonitorFile}
-              local fh = io.open(path, "r")
-              if fh then
-                fh:close()
-                local ok, err = pcall(dofile, path)
-                if not ok then print("hypr-monitors.lua: " .. tostring(err)) end
+              local LAPTOP = "eDP-1"
+              local NOTIFY = ${toLua "${pkgs.libnotify}/bin/notify-send"}
+
+              local function laptop_mode() return os.getenv("HYPR_LAPTOP_MODE") or "preferred" end
+              local function laptop_scale() return os.getenv("HYPR_LAPTOP_SCALE") or "1" end
+              local function laptop_logical_width()
+                local w = tonumber(laptop_mode():match("^(%d+)x")) or 1920
+                return math.floor(w / (tonumber(laptop_scale()) or 1))
               end
+
+              -- "share" is share-desktop's headless output, not a screen.
+              local function is_external(name) return name ~= LAPTOP and name ~= "share" end
+              -- Dell U4924DW, or any 5120-wide panel
+              local function is_ultrawide(m)
+                return (m.description or ""):find("U4924DW", 1, true) ~= nil or m.width == 5120
+              end
+
+              local function first_external(exclude)
+                for _, m in ipairs(hl.get_monitors()) do
+                  if is_external(m.name) and m.name ~= exclude then return m end
+                end
+              end
+
+              local function notify(title, body)
+                hl.exec_cmd(NOTIFY .. " '" .. title .. "' '" .. body .. "'")
+              end
+
+              local function after_change()
+                hl.exec_cmd("rm -f /tmp/ddc-bus-*") -- brightness-adjust's DDC bus cache
+                -- wallpaper.strategy = "static": hyprpaper needs a restart to
+                -- cover a new monitor. No-op when the unit isn't running (the
+                -- art strategies draw with quickshell, which follows screens).
+                hl.exec_cmd("systemctl --user try-restart hyprpaper.service")
+              end
+
+              -- Monitor rules and layout for the laptop plus `ext` (or alone).
+              local function apply(ext)
+                if ext and is_ultrawide(ext) then
+                  -- Home: ultrawide on TOP of the laptop, laptop centred below it.
+                  hl.config({ general = { layout = "master" } })
+                  hl.monitor({ output = ext.name, mode = "5120x1440@60", position = "0x0", scale = "1" })
+                  hl.monitor({
+                    output = LAPTOP, mode = laptop_mode(), scale = laptop_scale(),
+                    position = ((5120 - laptop_logical_width()) // 2) .. "x1440",
+                  })
+                elseif ext then
+                  -- Portable monitor: external on the RIGHT of the laptop.
+                  hl.config({ general = { layout = "hy3" } })
+                  hl.monitor({ output = LAPTOP, mode = laptop_mode(), position = "0x0", scale = laptop_scale() })
+                  hl.monitor({ output = ext.name, mode = "preferred", position = laptop_logical_width() .. "x0", scale = "1" })
+                else
+                  hl.config({ general = { layout = "hy3" } })
+                  hl.monitor({ output = LAPTOP, mode = laptop_mode(), position = "0x0", scale = laptop_scale() })
+                end
+              end
+
+              -- Hyprland only destroys an empty workspace when focus leaves it,
+              -- so the empty ones migrated off an unplugged output linger in
+              -- the bar. Touch each numbered one (skips name:share) and return.
+              local function sweep_empty_workspaces()
+                local cur = hl.get_active_workspace()
+                local cur_id = cur and cur.id
+                for _, ws in ipairs(hl.get_workspaces()) do
+                  if ws.id and ws.id > 0 and ws.windows == 0 and ws.id ~= cur_id then
+                    hl.dispatch(hl.dsp.focus({ workspace = ws.id }))
+                  end
+                end
+                if cur_id then hl.dispatch(hl.dsp.focus({ workspace = cur_id })) end
+              end
+
+              -- Re-assert eDP-1 with retries. On this AMD box the atomic DRM
+              -- commit can transiently fail ("Device or resource busy") right
+              -- after an unplug, which leaves Hyprland with no live output
+              -- ("Unplugged last monitor, entering an unsafe state"). Poke
+              -- dpms and retry each second until eDP-1 is enabled.
+              local function reassert_laptop(tries)
+                apply(nil)
+                hl.dispatch(hl.dsp.dpms({ action = "on" }))
+                local m = hl.get_monitor(LAPTOP)
+                if (not m or not m.enabled) and tries < 10 then
+                  hl.timer(function() reassert_laptop(tries + 1) end, { timeout = 1000, type = "oneshot" })
+                else
+                  sweep_empty_workspaces()
+                end
+              end
+
+              hl.on("monitor.added", function(m)
+                if not is_external(m.name) then return end
+                -- Workspaces 1-6 go to the new screen (those that exist yet).
+                for ws = 1, 6 do
+                  if hl.get_workspace(ws) then
+                    hl.dispatch(hl.dsp.workspace.move({ workspace = ws, monitor = m.name }))
+                  end
+                end
+                hl.dispatch(hl.dsp.focus({ workspace = 1 }))
+                apply(m)
+                if is_ultrawide(m) then
+                  notify("Monitor: Ultrawide", "Layout: master, ultrawide on top")
+                else
+                  notify("Monitor: Portable", "Layout: hy3, external on right")
+                end
+                after_change()
+              end)
+
+              hl.on("monitor.removed", function(m)
+                if not is_external(m.name) then return end
+                local other = first_external(m.name)
+                if other then apply(other) else reassert_laptop(1) end
+                after_change()
+              end)
+
+              -- Every (re)load: rules for whatever is plugged in right now.
+              -- Empty at first launch; monitor.added covers that case.
+              apply(first_external())
             end
+
+            ---------------------------------------------------------------
+            -- Warp the cursor to XWayland popups (Synology Drive, Zoom menus)
+            -- when they open. With follow_mouse = 1 they spawn away from the
+            -- cursor, immediately lose focus, and close.
+            --
+            -- HISTORY: was popup-focus-daemon, a socat loop over socket2.
+            ---------------------------------------------------------------
+            hl.on("window.open", function(w)
+              local cls, title = w.class or "", w.title or ""
+              if not (cls:find("cloud-drive-ui", 1, true) or title:find("menu window", 1, true)) then
+                return
+              end
+              hl.timer(function()
+                -- The popup may already be gone; a dead window ref errors.
+                pcall(function()
+                  local at, size = w.at, w.size
+                  hl.dispatch(hl.dsp.cursor.move({ x = at.x + size.x // 2, y = at.y + size.y // 2 }))
+                end)
+              end, { timeout = 50, type = "oneshot" })
+            end)
           '';
         };
     };
