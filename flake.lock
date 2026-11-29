@@ -1667,11 +1667,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795961879,
-        "narHash": "sha256-qMZ9n76F6SEZn1CUD8HqruqJK8jjh0xNG32TQPg5AM8=",
+        "lastModified": 1795962244,
+        "narHash": "sha256-WDVc7LJtVJS3SQsEhWoTvGuQ043/mx9i8RBfvXFH77Q=",
         "ref": "refs/heads/main",
-        "rev": "e83b2c468ae387168b0e391c564282d8bd03ffce",
-        "revCount": 18,
+        "rev": "8243babb204782b33a613927378fb61a799a0510",
+        "revCount": 19,
         "type": "git",
         "url": "ssh://git@github.com/jevy/vidtree"
       },
