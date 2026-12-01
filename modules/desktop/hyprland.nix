@@ -226,6 +226,10 @@
               { key = "a"; desc = "Claude"; cmd = "firefox https://claude.ai"; }
               # Type a word: spell-check, definition, correct spelling copied.
               { key = "d"; desc = "Define / Spell"; cmd = "${pkgs.callPackage ../../pkgs/define.nix { withMenu = true; }}/bin/define-menu"; }
+              # Cycle wlsunset auto -> day -> night (pkgs/nightlight.nix). A menu
+              # entry, not a bind, so it can't be hit by accident. The bar icon
+              # (noctalia.nix) follows it.
+              { key = "n"; desc = "Night light (auto/day/night)"; cmd = "${pkgs.callPackage ../../pkgs/nightlight.nix { }}/bin/nightlight toggle"; }
             ]
             # New random painting (desktop/wallpaper.nix, art-rotate only).
             ++ lib.optional ((osConfig.wallpaper.strategy or "static") == "art-rotate") {

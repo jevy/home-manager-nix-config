@@ -13,6 +13,9 @@
 local STREAM = [==[@stream@]==]
 local CLICK = [==[@click@]==]
 local GLYPH = "@glyph@"
+-- A line may carry "glyph": "<tabler name>" to swap the icon per state
+-- (the nightlight widget does); it overrides @glyph@ from then on.
+local glyph = GLYPH
 
 local text = "@name@ loading"
 local alert = false
@@ -25,8 +28,8 @@ local function render()
   barWidget.setVisible(not empty)
   -- Empty @glyph@ means the stream's own text carries its icons (the weather
   -- script prints Nerd Font weather glyphs), so don't add a second one.
-  if GLYPH ~= "" then
-    barWidget.setGlyph(GLYPH)
+  if glyph ~= "" then
+    barWidget.setGlyph(glyph)
   end
   barWidget.setText(text)
   if alert then
@@ -56,6 +59,9 @@ noctalia.runStream(STREAM, function(line)
     return
   end
   text = data.text
+  if type(data.glyph) == "string" then
+    glyph = data.glyph
+  end
   alert = data.alt == "urgent" or data.alt == "error"
   empty = data.alt == "empty"
   render()

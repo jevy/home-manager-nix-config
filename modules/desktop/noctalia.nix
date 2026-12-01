@@ -76,6 +76,9 @@
           done
         '';
 
+      nightlight = pkgs.callPackage ../../pkgs/nightlight.nix { };
+      nightlightStream = restartLoop "Night light" "${nightlight}/bin/nightlight watch";
+
       calendarStream = restartLoop "Calendar" "/home/jevin/.config/nixpkgs/waybar/polybar/ashell-calendar.sh";
       weatherStream = restartLoop "Weather" "${weatherListen}";
 
@@ -94,9 +97,17 @@
       # (5.1.0 docs: "ideal for Nix-managed plugins"). Both widgets share
       # stream-widget.luau; luau-compile fails the build on a syntax error.
       plugins = pkgs.runCommand "noctalia-plugins-jevin" { nativeBuildInputs = [ pkgs.luau ]; } ''
-        mkdir -p $out/calendar $out/weather
+        mkdir -p $out/calendar $out/weather $out/nightlight
         cp ${./noctalia-plugins/calendar/plugin.toml} $out/calendar/plugin.toml
         cp ${./noctalia-plugins/weather/plugin.toml} $out/weather/plugin.toml
+        cp ${./noctalia-plugins/nightlight/plugin.toml} $out/nightlight/plugin.toml
+
+        # Icon comes from each line's "glyph"; this is only the first paint.
+        substitute ${./noctalia-plugins/stream-widget.luau} $out/nightlight/widget.luau \
+          --replace-fail @name@ "Night light" \
+          --replace-fail @glyph@ sun-moon \
+          --replace-fail @stream@ ${nightlightStream} \
+          --replace-fail @click@ "${nightlight}/bin/nightlight toggle"
 
         substitute ${./noctalia-plugins/stream-widget.luau} $out/calendar/widget.luau \
           --replace-fail @name@ Calendar \
@@ -170,6 +181,7 @@
             end = [
               "media"
               "weather_script"
+              "nightlight"
               "tray"
               "notifications"
               "volume"
@@ -187,6 +199,8 @@
             # OpenWeatherMap stream: current and next-forecast temps, like the
             # ashell bar had. Click opens the Weather tab.
             weather_script.type = "jevin/weather:forecast";
+            # wlsunset mode (sun-moon/sun/moon); click cycles it like $mod+D -> n.
+            nightlight.type = "jevin/nightlight:mode";
             # Tray icons live behind one button that opens a drawer panel.
             tray.drawer = true;
             # No "Nothing Playing" placeholder; it appears with a player.
@@ -249,6 +263,7 @@
             enabled = [
               "jevin/calendar"
               "jevin/weather"
+              "jevin/nightlight"
             ];
             source = [
               {

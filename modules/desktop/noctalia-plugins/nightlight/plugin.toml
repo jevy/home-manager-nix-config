@@ -1,0 +1,16 @@
+# wlsunset mode icon (pkgs/nightlight.nix): sun-moon = auto, sun = forced
+# day, moon = forced night. Click cycles it, same as $mod+D -> n.
+# widget.luau is generated from ../stream-widget.luau by modules/desktop/noctalia.nix.
+id = "jevin/nightlight"
+name = "Night light"
+version = "1.0.0"
+# See weather/plugin.toml: 3 is the lowest plugin_api 5.x accepts.
+plugin_api = 3
+author = "jevin"
+license = "MIT"
+dependencies = []
+description = "wlsunset mode; click to cycle auto, day, night."
+
+[[widget]]
+id = "mode"
+entry = "widget.luau"
