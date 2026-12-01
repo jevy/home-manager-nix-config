@@ -103,6 +103,7 @@ in
             homeManager.hyprSession
             homeManager.ssh
             homeManager.claudeCode
+            homeManager.antigravity
             homeManager.opencode
             homeManager.qmd
             homeManager.timetagger

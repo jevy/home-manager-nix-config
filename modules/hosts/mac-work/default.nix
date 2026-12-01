@@ -236,6 +236,7 @@ in
               homeManager.clipboardCopy
               homeManager.flowgraph
               homeManager.claudeCode
+              homeManager.antigravity
               homeManager.opencodeMac
               homeManager.dockerMac
               homeManager.llmfit

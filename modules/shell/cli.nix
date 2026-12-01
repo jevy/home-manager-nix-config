@@ -90,7 +90,12 @@
           if pkgs.stdenv.hostPlatform.isDarwin then
             "cd ~/.config/nixpkgs && sudo darwin-rebuild switch --flake \".#mac-work\""
           else
-            "cd ~/.config/nixpkgs && sudo nixos-rebuild switch --flake \".#$(hostname)\"";
+            # --sudo: evaluate/fetch/build as jevin (SSH agent reaches the
+            # private git+ssh inputs like vidtree), sudo only to activate.
+            # Plain `sudo nixos-rebuild` fetched as root: root has no GitHub
+            # key, and the Nov 2026 `sudo nix flake prefetch` workaround left
+            # root-owned files in ~/.cache/nix that broke later user builds.
+            "cd ~/.config/nixpkgs && nixos-rebuild switch --sudo --flake \".#$(hostname)\"";
       };
 
     };
