@@ -1,48 +1,49 @@
-# vidtree — top-down outliner for YouTube videos (markdown cards in
-# ~/youtube/outlines, `vid` CLI, local corkboard UI). Built in
-# ~/code/personal/vidtree; design doc under docs/superpowers/specs there.
-#
-# Replaced the manuskript spike (2026-11-28): Manuskript's binder/corkboard was
-# the right shape but fiction-shaped, and its folder format renamed files on
-# every reorder. vidtree keeps ids stable and keeps AI output in a drawer.
+# vidtree — top-down outliner for YouTube videos (PocketBase + React/Vite in
+# ~/code/personal/vidtree, served on http://127.0.0.1:8090).
 #
 # Three things land here:
-#   * the `vid` package from the repo's flake (pinned by inputs.vidtree);
-#   * the Claude Code skill from the same pin, so the rules the skill teaches
-#     (`--as claude`, drawer only) match the binary that enforces them;
-#   * a desktop entry "Video Outlines" running `vid serve --open`, and an
-#     optional user service for a server that is always up (off by default).
-{ inputs, ... }:
+#   * ~/.claude/skills/vidtree symlinked straight to the repo's skills/vidtree
+#     so skill edits take effect immediately without a rebuild;
+#   * a desktop entry "Video Outlines" opening http://127.0.0.1:8090;
+#   * an optional user service running PocketBase on 127.0.0.1:8090 (off by
+#     default; dev sessions normally use `devenv up` in the repo).
+{ ... }:
 {
   flake.modules.homeManager.vidtree =
     { pkgs, lib, config, ... }:
     let
-      vidtree = inputs.vidtree.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      repo = "${config.home.homeDirectory}/code/personal/vidtree";
       cfg = config.services.vidtree;
     in
     {
-      options.services.vidtree.enable = lib.mkEnableOption "vidtree server as a user service";
+      options.services.vidtree.enable = lib.mkEnableOption "vidtree PocketBase server as a user service";
 
       config = {
-        home.packages = [ vidtree ];
-
-        # Plain store symlink: Claude Code only reads skill directories.
-        home.file.".claude/skills/vidtree".source = "${inputs.vidtree}/skills/vidtree";
+        # Live symlink to the repo so SKILL.md stays in sync with PocketBase hooks.
+        home.file.".claude/skills/vidtree".source =
+          config.lib.file.mkOutOfStoreSymlink "${repo}/skills/vidtree";
 
         xdg.desktopEntries.vidtree = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
           name = "Video Outlines";
           genericName = "Video outliner";
           comment = "Top-down outlines for YouTube videos";
-          exec = "${vidtree}/bin/vid serve --open";
+          exec = "${pkgs.xdg-utils}/bin/xdg-open http://127.0.0.1:8090";
           icon = "accessories-text-editor";
           categories = [ "Office" ];
           terminal = false;
         };
 
         systemd.user.services.vidtree = lib.mkIf (cfg.enable && pkgs.stdenv.hostPlatform.isLinux) {
-          Unit.Description = "vidtree server on 127.0.0.1:7777";
+          Unit.Description = "vidtree PocketBase server on 127.0.0.1:8090";
           Service = {
-            ExecStart = "${vidtree}/bin/vid serve";
+            ExecStart = lib.concatStringsSep " " [
+              "${pkgs.pocketbase}/bin/pocketbase serve"
+              "--http=127.0.0.1:8090"
+              "--dir=${repo}/backend/pb_data"
+              "--migrationsDir=${repo}/backend/pb_migrations"
+              "--hooksDir=${repo}/backend/pb_hooks"
+              "--publicDir=${repo}/web/dist"
+            ];
             Restart = "on-failure";
           };
           Install.WantedBy = [ "default.target" ];

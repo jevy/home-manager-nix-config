@@ -1103,8 +1103,7 @@
         "task-snapshot": "task-snapshot",
         "tuicr": "tuicr",
         "typestream": "typestream",
-        "typing-analysis": "typing-analysis",
-        "vidtree": "vidtree"
+        "typing-analysis": "typing-analysis"
       }
     },
     "rust-analyzer-src": {
@@ -1658,26 +1657,6 @@
         "owner": "numtide",
         "repo": "flake-utils",
         "type": "github"
-      }
-    },
-    "vidtree": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1795962451,
-        "narHash": "sha256-WbqXBFpoLWHWr8LdhAhBb0hzmOtoURX9jTPHnixQVAU=",
-        "ref": "refs/heads/main",
-        "rev": "31c2563444c50f3760826a5d4dd8da9dca0eeb7f",
-        "revCount": 20,
-        "type": "git",
-        "url": "ssh://git@github.com/jevy/vidtree"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/jevy/vidtree"
       }
     }
   },
