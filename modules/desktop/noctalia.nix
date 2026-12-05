@@ -105,7 +105,7 @@
         # Icon comes from each line's "glyph"; this is only the first paint.
         substitute ${./noctalia-plugins/stream-widget.luau} $out/nightlight/widget.luau \
           --replace-fail @name@ "Night light" \
-          --replace-fail @glyph@ sun-moon \
+          --replace-fail @glyph@ moon \
           --replace-fail @stream@ ${nightlightStream} \
           --replace-fail @click@ "${nightlight}/bin/nightlight toggle"
 
@@ -199,7 +199,7 @@
             # OpenWeatherMap stream: current and next-forecast temps, like the
             # ashell bar had. Click opens the Weather tab.
             weather_script.type = "jevin/weather:forecast";
-            # wlsunset mode (sun-moon/sun/moon); click cycles it like $mod+D -> n.
+            # wlsunset on (moon) / off (moon-off); click toggles it like $mod+D -> n.
             nightlight.type = "jevin/nightlight:mode";
             # Tray icons live behind one button that opens a drawer panel.
             tray.drawer = true;
