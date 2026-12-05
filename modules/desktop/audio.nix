@@ -50,7 +50,10 @@
       services.pipewire = {
         enable = true;
         pulse.enable = true;
-        jack.enable = true;
+        # No jack.enable: deprecated in nixpkgs (puts libjack on every
+        # process's LD_LIBRARY_PATH). Nothing here needs it: Bitwig uses its
+        # PipeWire engine. A JACK-only app gets wrapped with pw-jack from
+        # pipewire.jack (see fldigi in modules/services/ham-radio.nix).
       };
 
       # Set Intel HDA card to expose both HDMI and analog outputs

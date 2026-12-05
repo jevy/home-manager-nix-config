@@ -2,8 +2,11 @@
 # ~/code/personal/vidtree, served on http://127.0.0.1:8090).
 #
 # Three things land here:
-#   * ~/.claude/skills/vidtree symlinked straight to the repo's skills/vidtree
-#     so skill edits take effect immediately without a rebuild;
+#   * two Claude skills, each symlinked straight to the repo's skills/ dir so
+#     skill edits take effect immediately without a rebuild:
+#       - ~/.claude/skills/vidtree: PocketBase API, data model, brainstorming;
+#       - ~/.claude/skills/youtube-outline-editor: the editor pass (critique
+#         against the channel MOC), which loads vidtree for the mechanics;
 #   * a desktop entry "Video Outlines" opening http://127.0.0.1:8090;
 #   * an optional user service running PocketBase on 127.0.0.1:8090 (off by
 #     default; dev sessions normally use `devenv up` in the repo).
@@ -22,6 +25,8 @@
         # Live symlink to the repo so SKILL.md stays in sync with PocketBase hooks.
         home.file.".claude/skills/vidtree".source =
           config.lib.file.mkOutOfStoreSymlink "${repo}/skills/vidtree";
+        home.file.".claude/skills/youtube-outline-editor".source =
+          config.lib.file.mkOutOfStoreSymlink "${repo}/skills/youtube-outline-editor";
 
         xdg.desktopEntries.vidtree = lib.mkIf pkgs.stdenv.hostPlatform.isLinux {
           name = "Video Outlines";

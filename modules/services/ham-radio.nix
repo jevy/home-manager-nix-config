@@ -9,6 +9,21 @@
     let
       sparksdr = pkgs.callPackage ../../pkgs/sparksdr.nix { };
 
+      # fldigi talks JACK first. It used to find PipeWire's libjack through
+      # services.pipewire.jack.enable, which nixpkgs deprecated (Nov 2026: it
+      # puts libjack on LD_LIBRARY_PATH for every process). Now only fldigi
+      # runs under pw-jack, which sets that path for itself alone.
+      fldigi = pkgs.symlinkJoin {
+        name = "fldigi-pw-jack";
+        paths = [ pkgs.fldigi ];
+        nativeBuildInputs = [ pkgs.makeWrapper ];
+        postBuild = ''
+          rm $out/bin/fldigi
+          makeWrapper ${pkgs.pipewire.jack}/bin/pw-jack $out/bin/fldigi \
+            --add-flags ${pkgs.fldigi}/bin/fldigi
+        '';
+      };
+
       # Interactive (FT8) WSJT-X for the laptop's `ic7300` alias. Pins the
       # audio devices in ~/.config/WSJT-X.ini to the ic7300-rx/-tx virtual
       # devices (see "IC-7300 audio" below) and CAT to wfview's :4532 before
@@ -71,7 +86,7 @@
         hamlib_4              # rigctl CLI (talks to wfview's rigctld emulation)
         wsjtx                 # WSJT-X for WSPR/FT8
         js8call               # JS8Call — keyboard chat over FT8-like protocol
-        fldigi                # Olivia, PSK31, MFSK, RTTY, Hellschreiber, etc.
+        fldigi                # (pw-jack wrapped, see let) Olivia, PSK31, MFSK, RTTY, Hellschreiber, etc.
         gridtracker           # Live WSJT-X decode map
         flrig                 # Rig control GUI used by fldigi/wsjtx
         tqsl                  # ARRL Logbook of the World

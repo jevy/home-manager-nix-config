@@ -654,11 +654,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1775818695,
-        "narHash": "sha256-vS/qK98cwDKNjqUypRr0eLJo0nImyinXFiJoD0m7EXk=",
+        "lastModified": 1796496042,
+        "narHash": "sha256-AZmCOkXYqQlmEv8wo/up8fCn8jMV5zCVieipQ4A+MUs=",
         "owner": "jevy",
         "repo": "neomutt-for-gmail",
-        "rev": "24049b462ee6c28f85fd5c88047d72c3dea92fbc",
+        "rev": "df3a88b4bcb6ec541440863fa7343968c63b5490",
         "type": "github"
       },
       "original": {
