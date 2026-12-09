@@ -19,7 +19,8 @@ WATCHED = ["Slack"]
 AFK_AFTER = 120
 TICK = 5
 GAP = 60
-PASS_THROUGH = 1.0
+PASS_THROUGH = 3.0
+STRETCH = 300
 FINISHED = {"idle", "done", "blocked"}
 
 
@@ -277,6 +278,22 @@ def merge(segs, key):
     return out
 
 
+def collapse(segs, key):
+    out = []
+    prev_end = None
+    for s in segs:
+        contiguous = out and s["start"] - prev_end < 1
+        prev_end = s["end"]
+        if s["end"] - s["start"] < PASS_THROUGH:
+            if contiguous:
+                out[-1]["end"] = s["end"]
+        elif contiguous and key(out[-1]) == key(s):
+            out[-1]["end"] = s["end"]
+        else:
+            out.append(dict(s))
+    return out
+
+
 def cmd_report(arg):
     day = datetime.date.fromisoformat(arg) if arg else datetime.date.today()
     events = load(day)
@@ -285,8 +302,7 @@ def cmd_report(arg):
         return
     end = time.time() if day == datetime.date.today() else events[-1]["ts"]
     titled = merge(segments(events, end), lambda s: (s["task"], s["pane"], s["title"]))
-    fine = merge(titled, lambda s: (s["task"], s["pane"]))
-    fine = merge([s for s in fine if s["end"] - s["start"] >= PASS_THROUGH], lambda s: (s["task"], s["pane"]))
+    fine = collapse(merge(titled, lambda s: (s["task"], s["pane"])), lambda s: (s["task"], s["pane"]))
     tasks = merge(fine, lambda s: s["task"])
     if not tasks:
         print(f"focuslog: nothing but idle time on {day}")
@@ -306,11 +322,17 @@ def cmd_report(arg):
     for i, e in enumerate(events):
         if e["src"] == "afk" and e.get("why") in ("gap", "daemon-restart"):
             until = e.get("until") or (events[i + 1]["ts"] if i + 1 < len(events) else end)
-            asleep += max(0.0, min(until, end) - max(e["ts"], tasks[0]["start"]))
+            asleep += max(0.0, min(until, tasks[-1]["end"]) - max(e["ts"], tasks[0]["start"]))
     awake = tasks[-1]["end"] - tasks[0]["start"] - asleep
     print(f"awake               {fmt(awake)}  ({fmt(active)} active, {fmt(awake - active)} idle or on a call, {fmt(asleep)} asleep)")
     print(f"switches            {switches}  ({switches / (active / 3600):.0f}/h of active time)")
     print(f"median dwell        {statistics.median(map(dur, tasks)):.0f}s")
+    stretches = [s for s in tasks if dur(s) >= STRETCH]
+    in_stretch = sum(map(dur, stretches))
+    print(
+        f"in {fmt(STRETCH)}+ stretches    {fmt(in_stretch)}  ({in_stretch / active * 100:.0f}% of active time, "
+        f"{len(stretches)} stretches)"
+    )
     print(f"longest stretch     {fmt(dur(longest))}  {clock(longest['start'])}-{clock(longest['end'])}  {longest['task']}")
     if morning:
         m = max(morning, key=dur)
