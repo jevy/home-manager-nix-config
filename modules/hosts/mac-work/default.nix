@@ -75,6 +75,10 @@ in
         # its header before adding any other cask; it also documents why
         # onActivation.cleanup is still "none".
         darwin.monitorcontrol
+
+        # Launcher on ⌘Space with clipboard history and snippets; cask for
+        # the same signature reason. See modules/apps/vicinae.nix.
+        darwin.vicinae
       ];
 
       nixpkgs.hostPlatform = "aarch64-darwin";
@@ -267,6 +271,7 @@ in
               # homeManager.monoMic
               homeManager.meetingbarWatchdog
               homeManager.monitorcontrol
+              homeManager.vicinae
               homeManager.macFonts
               homeManager.stylix
 
