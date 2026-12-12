@@ -613,7 +613,7 @@ ShellRoot {
 
                             Label {
                                 visible: didYouKnow.visible || museum.visible
-                                text: "In the museum's words"
+                                text: root.info && root.info.source === "wikipedia" ? "From Wikipedia" : "In the museum's words"
                             }
                             Text {
                                 id: didYouKnow

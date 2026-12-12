@@ -1,7 +1,9 @@
 # Wallpaper, with a per-host strategy (set `wallpaper.strategy` in the host):
 #
 #   static      hyprpaper shows stylix.image (the lowpoly gruvbox render).
-#   art-rotate  quickshell shows a random CC0 painting with a title/artist/year
+#   art-rotate  quickshell shows a random public-domain painting (famous ones
+#               from Wikidata/Commons, else Cleveland; no nudes, see the
+#               header of pkgs/art-wallpaper/art-wallpaper.sh) with a title/artist/year
 #               caption; a timer (wallpaper.art.schedule) or $mod SHIFT A runs
 #               `art-wallpaper next`, which writes ~/.cache/art-wallpaper and
 #               quickshell crossfades to it. Theme stays gruvbox.
