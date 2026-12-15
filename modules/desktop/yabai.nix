@@ -565,7 +565,25 @@
           fi
           rm -f ${resyncPending}
 
+          # A yabai started behind the lock screen gets no AX element for most
+          # windows and never adopts them later. Measured 2026-12-15 08:05: lid
+          # opened, resync restarted at the lock screen, 10 of 12 windows unmovable.
+          locked() {
+            [ "$(/usr/sbin/ioreg -n Root -d1 -a \
+              | /usr/bin/plutil -extract IOConsoleUsers.0.CGSSessionScreenIsLocked raw -o - - 2>/dev/null)" = true ]
+          }
+
           restart_and_sweep() {
+            for _ in $(seq 1 900); do
+              locked || break
+              sleep 2
+            done
+            if locked; then
+              touch ${resyncPending}
+              echo "resync: still locked after 30m, deferring to wake" >&2
+              exit 0
+            fi
+
             # `|| true` because errexit must not skip the sweep below: kickstart
             # answers nonzero for a job that was already being torn down, and
             # the sweep is still the right thing to run afterwards.
