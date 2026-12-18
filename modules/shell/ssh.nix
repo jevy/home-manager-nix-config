@@ -13,8 +13,9 @@
       # In-cluster herdr session server (home-infrastructure-flux apps/devbox).
       # herdr.jevy.org is blocky customDNS -> 192.168.1.224 (MetalLB), so it
       # resolves on the home LAN and over the WireGuard tunnel, no Tailscale.
-      # Used by `herdr --remote devbox` / `herdr machine add devbox`.
-      settings.devbox = {
+      # Used by `herdr --remote devbox` / `herdr machine add devbox`. Matches the
+      # bare DNS name too, so `ssh herdr.jevy.org` (and the desktop app) get User dev.
+      settings."devbox herdr.jevy.org" = {
         HostName = "herdr.jevy.org";
         User = "dev";
         ForwardAgent = "no";
