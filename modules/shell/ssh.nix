@@ -11,11 +11,11 @@
         AddKeysToAgent = "yes";
       };
       # In-cluster herdr session server (home-infrastructure-flux apps/devbox).
-      # devbox.jevy.org is blocky customDNS -> 192.168.1.224 (MetalLB), so it
+      # herdr.jevy.org is blocky customDNS -> 192.168.1.224 (MetalLB), so it
       # resolves on the home LAN and over the WireGuard tunnel, no Tailscale.
       # Used by `herdr --remote devbox` / `herdr machine add devbox`.
       settings.devbox = {
-        HostName = "devbox.jevy.org";
+        HostName = "herdr.jevy.org";
         User = "dev";
         ForwardAgent = "no";
       };
