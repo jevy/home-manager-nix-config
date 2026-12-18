@@ -6,6 +6,9 @@ let
     {
       stylix = {
         enable = true;
+        # The stylix input tracks master while nixpkgs/home-manager move on their
+        # own schedule; the version-mismatch warning fires on every rebuild.
+        enableReleaseChecks = false;
         # Defaults: wallpaper.strategy = "art-pinned" (desktop/wallpaper.nix)
         # overrides the image, and with themeFromArt the scheme too.
         image = lib.mkDefault (pkgs.callPackage ../../pkgs/lowpoly-wallpaper { });
@@ -37,6 +40,8 @@ let
   # home-manager. We don't use rofi. TODO: drop once stylix migrates.
   stylixHmConfig = {
     stylix.targets.rofi.enable = false;
+    # Same as stylixConfig: the HM profile under NixOS does its own release check.
+    stylix.enableReleaseChecks = false;
   };
 in
 {
