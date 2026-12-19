@@ -91,12 +91,22 @@ in
         #   kubernetes            the pod's ServiceAccount kubeconfig
         #   grafana               GRAFANA_SERVICE_ACCOUNT_TOKEN from the Secret
         #   brave-search          BRAVE_API_KEY from the Secret
+        #   homeassistant         homeassistant_token  \
+        #   truenas               truenas_api_key       > Secret keys, as files
+        #   unifi-network         unifi_network_password/  (see below)
         #
         # Left out: playwright (chromium, and no display to drive it),
-        # homeassistant and truenas (tokens not in the Secret yet — add the
-        # key there and the name here), and hermes (its wrapper `kubectl exec`s
+        # and hermes (its wrapper `kubectl exec`s
         # into the hermes namespace, which the pod's ServiceAccount is not
         # granted).
+        #
+        # homeassistant, truenas and unifi-network read their credential from
+        # a FILE at ~/.config/sops-nix/secrets/<name> (the literal path the
+        # wrappers in mcp.nix use), not from the environment. There is no
+        # sops-nix here: bootstrap.sh copies those three keys out of the
+        # devbox Secret into that directory on every boot. truenas.jevy.org is
+        # a blocky-only LAN name the pod's CoreDNS cannot resolve, so the
+        # statefulset pins it with hostAliases.
         local.mcp.only = [
           "context7"
           "git"
@@ -104,6 +114,9 @@ in
           "kubernetes"
           "grafana"
           "brave-search"
+          "homeassistant"
+          "truenas"
+          "unifi-network"
         ];
 
         home.username = "dev";
@@ -144,6 +157,14 @@ in
         # PATH defensively; this is the declarative half.
         home.sessionPath = [ "$HOME/.nix-profile/bin" ];
 
+        # No locale reaches the pod otherwise. Interactive `ssh devbox` gets
+        # LANG forwarded by the client; herdr-core (Herdr Desktop's backend,
+        # started by `hc machine add devbox`) launches its shells with no LANG
+        # at all, and zsh then fails with omz_urlencode "iconv: not found" and
+        # p10k "character not in range". C.UTF-8 is built into glibc, so it
+        # needs nothing from LOCALE_ARCHIVE.
+        home.sessionVariables.LANG = "C.UTF-8";
+
         # Distinguishes commits pushed from the pod in `git log`. bootstrap.sh
         # repeats this repo-locally, so the identity is right even if activation
         # has not happened yet.
@@ -152,15 +173,22 @@ in
           email = "jevin@quickjack.ca";
         };
 
-        # Every herdr pane lands in the flux repo's devenv shell.
+        # A shell that starts in $HOME (a plain `ssh devbox`, a TUI herdr pane)
+        # lands in the flux repo's devenv shell. A shell that starts anywhere
+        # else stays there: Herdr Desktop opens each space's terminals in that
+        # space's folder (e.g. ~/home-manager-nix-config), and an unconditional
+        # cd dragged every one of them into the flux repo. A shell that starts
+        # inside the flux repo still gets its devenv.
         #
         # Deliberately NOT `exec devenv shell`: this is the only shell on a
         # machine reachable only over SSH, so a devenv failure that replaced the
         # login shell would be a lockout. Nesting instead costs one extra shell
         # level and degrades to a plain zsh prompt when devenv is unhappy.
         programs.zsh.initContent = ''
-          if [ -z "''${DEVENV_ROOT:-}" ] && [ -d "$HOME/home-infrastructure-flux" ]; then
-            cd "$HOME/home-infrastructure-flux"
+          _flux="$HOME/home-infrastructure-flux"
+          if [ -z "''${DEVENV_ROOT:-}" ] && [ -d "$_flux" ] \
+             && { [ "$PWD" = "$HOME" ] || [ "''${PWD#$_flux}" != "$PWD" ]; }; then
+            [ "$PWD" = "$HOME" ] && cd "$_flux"
             if command -v devenv >/dev/null 2>&1; then
               devenv shell || echo "devenv shell failed; staying in plain zsh" >&2
             fi
