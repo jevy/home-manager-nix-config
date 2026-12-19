@@ -773,6 +773,22 @@
         "type": "github"
       }
     },
+    "nixpkgs-herdr-desktop": {
+      "locked": {
+        "lastModified": 1797460341,
+        "narHash": "sha256-NxW4dvb9hbBje56jymYsBWiG0ychvcbDJknuLDnO7zE=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "23bf3288d87fd6d46b0f2ef6e7050b770839f5d6",
+        "type": "github"
+      }
+    },
     "nixpkgs-lib": {
       "locked": {
         "lastModified": 1769909678,
@@ -1091,6 +1107,7 @@
         "nixos-hardware": "nixos-hardware",
         "nixpkgs": "nixpkgs_4",
         "nixpkgs-devenv": "nixpkgs-devenv",
+        "nixpkgs-herdr-desktop": "nixpkgs-herdr-desktop",
         "nixpkgs-p14s-clean": "nixpkgs-p14s-clean",
         "nixpkgs-zotero": "nixpkgs-zotero",
         "nixvim": "nixvim",

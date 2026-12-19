@@ -40,6 +40,13 @@
     # Drop this input (and the override in modules/apps/linux-desktop.nix) once
     # zotero from `nixpkgs` builds again.
     nixpkgs-zotero.url = "github:NixOS/nixpkgs/e158d9ed9b51c98974c5e66e1ba1c9e0255fecaa";
+    # nixpkgs-herdr-desktop: nixos-unstable as of 2026-12-18, for herdr-desktop
+    # 0.1.21 + herdr-core 0.1.23. `nixpkgs` above is locked at 2026-11-29 with
+    # herdr-desktop 0.1.15, which lacks the `checking` mod API the Estro mods
+    # (better-sidebar/tabs/files/changes) import. Both are on cache.nixos.org.
+    # Drop this input (and the override in modules/dev/herdr-desktop.nix) once
+    # `nixpkgs` is bumped past herdr-desktop 0.1.16.
+    nixpkgs-herdr-desktop.url = "github:NixOS/nixpkgs/23bf3288d87fd6d46b0f2ef6e7050b770839f5d6";
     home-manager.url = "github:nix-community/home-manager/master";
 
     # macOS system management (mac-work host). Runs with nix.enable = false —

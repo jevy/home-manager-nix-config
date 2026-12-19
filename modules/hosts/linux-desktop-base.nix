@@ -84,6 +84,7 @@ in
             homeManager.flowgraph
             homeManager.hunk
             homeManager.herdr
+            homeManager.herdrDesktop
             homeManager.tuicr
             homeManager.clipboardCopy
             homeManager.hyprland
