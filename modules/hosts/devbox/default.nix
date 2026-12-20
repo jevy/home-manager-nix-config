@@ -95,7 +95,8 @@ in
         #   truenas               truenas_api_key       > Secret keys, as files
         #   unifi-network         unifi_network_password/  (see below)
         #
-        # Left out: playwright (chromium, and no display to drive it),
+        # Left out of this list: playwright as a LOCAL server (chromium, and no
+        # display to drive it; the cluster one is wired in below instead),
         # and hermes (its wrapper `kubectl exec`s
         # into the hermes namespace, which the pod's ServiceAccount is not
         # granted).
@@ -118,6 +119,19 @@ in
           "truenas"
           "unifi-network"
         ];
+
+        # Playwright WITHOUT a local browser: point at the in-cluster
+        # playwright-mcp pod (home-infrastructure-flux apps/playwright-mcp),
+        # the same browser hermes uses. It speaks streamable HTTP on /mcp and
+        # only accepts the Host names in its --allowed-hosts list, which
+        # includes playwright-mcp.mcp-servers.svc:8080. Declared here rather
+        # than in mcp.nix's shared `servers` because a .svc name resolves only
+        # inside the cluster; workstations keep their local headed chromium.
+        # Verified 2026-12-20: an `initialize` POST from the pod returns
+        # serverInfo Playwright 1.62.1.
+        programs.mcp.servers.playwright = {
+          url = "http://playwright-mcp.mcp-servers.svc:8080/mcp";
+        };
 
         home.username = "dev";
         home.homeDirectory = "/home/dev";
