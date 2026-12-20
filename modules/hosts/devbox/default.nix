@@ -169,7 +169,18 @@ in
         # an SSH session inherits only sshd's compiled-in default and cannot see
         # a single installed package. login-shell in the flux repo sets the same
         # PATH defensively; this is the declarative half.
-        home.sessionPath = [ "$HOME/.nix-profile/bin" ];
+        #
+        # ~/.local/bin holds herdr-core, which `hc machine add devbox --install`
+        # copies over from the laptop (it is not a nix package here). Upstream
+        # names the binary `herdr-core`; the alias gives it the `hc` name the
+        # docs and the laptop use. Update it from the laptop with
+        # `hc machine update devbox`, not `herdr-core update` in the pod, so it
+        # stays at the laptop's nix-pinned version.
+        home.sessionPath = [
+          "$HOME/.nix-profile/bin"
+          "$HOME/.local/bin"
+        ];
+        home.shellAliases.hc = "herdr-core";
 
         # No locale reaches the pod otherwise. Interactive `ssh devbox` gets
         # LANG forwarded by the client; herdr-core (Herdr Desktop's backend,
