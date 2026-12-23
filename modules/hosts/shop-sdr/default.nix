@@ -67,6 +67,9 @@
 #                     1 W. Stop it before SSB or interactive FT8 (see wsjtx-wspr.nix)
 #   - sdrpp-server    user unit, manual start (RSPdx single-tuner)
 #   - sdrangel-server user unit, manual start (RSPdx single-tuner)
+#   - hf-noise-log    user unit, always on: RSPdx noise floor once a minute
+#                     on whatever band WSPR is on (see hf-noise-log.nix);
+#                     report timer 10:15 → ~/noise/log/report-<date>.png
 #
 #   Verify hardware:
 #     ls -la /dev/ic7300       # IC-7300 serial symlink
@@ -154,6 +157,9 @@ in
 
         # GridTracker — live WSJT-X decode map
         nixos.gridtracker
+
+        # HF noise logger — RSPdx noise floor every minute, follows the WSPR dial
+        nixos.hfNoiseLog
       ];
 
       nixpkgs.hostPlatform = "x86_64-linux";
