@@ -2,6 +2,19 @@
 # The IC-7300 itself is owned by wfview (modules/services/wfview.nix), which
 # serves hamlib's rigctld protocol on TCP :4532 for WSJT-X, wlgate and
 # remote rigctl/flrig/grig clients (hamlib NET rigctl, model 2).
+#
+# Measurements, findings and station history are recorded in Obsidian
+# (Second Brain vault), not here. Hub: "Amateur Radio", with one note per
+# investigation linked under it (down::):
+#   "RFI LLM Analysis from WSPR"     May 2026 per-band TX/RX baseline
+#   "2026-10-31 - WSPR Signal Collapse"  night-time noise source, wspr.live queries
+#   "2026-12-19 - HF Noise Floor Survey" noise floor sweep, PTRX-7300 limits,
+#                                         ~/noise/ scripts on shop-sdr
+# Add new findings as a dated note under that hub.
+#
+# RSPdx wideband sweeps: the RSPdx is fed from the PTRX-7300 on J1431, which
+# sits AFTER the 7300's band-pass filters, so it only hears the band the 7300
+# is tuned to. A sweep has to retune the 7300 for each step (WSPR stopped).
 { inputs, ... }:
 {
   flake.modules.nixos.hamRadio =
