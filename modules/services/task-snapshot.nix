@@ -57,5 +57,11 @@
       # cannot reach here without failing the build first.
       home.file.".claude/skills/todo-organizer".source =
         "${inputs.task-snapshot}/skills/todo-organizer";
+      # reorg-and-plan: re-sync the list by ramble and plan the week. Carries
+      # scripts/task_notes.py, which the skill calls by this installed path.
+      # The same directory is vendored whole into Hermes by flux's
+      # vendor-from-task-snapshot.sh.
+      home.file.".claude/skills/reorg-and-plan".source =
+        "${inputs.task-snapshot}/skills/reorg-and-plan";
     };
 }
