@@ -169,19 +169,25 @@ def local(utc):
     return t.strftime("%a %H:%M")
 
 
+def muted():
+    return bool(args.mute_until) and dt.datetime.now() < dt.datetime.fromisoformat(args.mute_until)
+
+
 def notify(kind, msg):
+    """Returns True when sent (or when alerts are off), False when muted."""
     print(f"ALERT {kind}: {msg}", flush=True)
     if not args.apprise:
-        return
-    if args.mute_until and dt.datetime.now() < dt.datetime.fromisoformat(args.mute_until):
+        return True
+    if muted():
         print(f"(muted until {args.mute_until}, not sent)", flush=True)
-        return
+        return False
     body = json.dumps({"title": f"HF noise {kind.upper()}", "body": msg, "tag": args.apprise_tag}).encode()
     req = urllib.request.Request(args.apprise, data=body, headers={"Content-Type": "application/json"})
     try:
         urllib.request.urlopen(req, timeout=15).read()
     except Exception as e:
         print(f"apprise failed: {e}", file=sys.stderr, flush=True)
+    return True
 
 
 det = Detector()
@@ -194,6 +200,7 @@ for p in sorted(glob.glob(f"{args.dir}/samples-*.csv"))[-4:]:
 if args.backtest:
     sys.exit(0)
 det.on, det.hot, det.cold, det.worst = False, 0, 0, None  # don't inherit an alert state from old logs
+held_on = None
 
 while True:
     now = time.time()
@@ -219,7 +226,14 @@ while True:
         print(f"{utc} {rig_hz/1e6:.4f} MHz floor {floor:.1f} dBFS/Hz kurt {kurt:.2f} S {smeter}", flush=True)
         ev = det.feed(utc, rig_hz, floor, kurt, smeter)
         if ev:
-            notify(*ev)
+            sent = notify(*ev)
+            # An ON held back by the mute is sent once the mute ends, if the
+            # noise is still on (2026-12-22: ON at 23:34 during the mute,
+            # still on at 08:00, phone never told). An OFF clears it.
+            held_on = None if ev[0] == "off" or sent else ev[1]
+        elif det.on and held_on and not muted():
+            notify("on", "STILL ON (started while alerts were muted). " + held_on)
+            held_on = None
     except Exception as e:  # radio off, RSPdx busy, wfview restarting: skip this slot
         print(f"skip: {e}", file=sys.stderr, flush=True)
     if args.once:

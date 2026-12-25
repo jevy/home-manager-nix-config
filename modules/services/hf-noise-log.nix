@@ -39,7 +39,10 @@
         SOAPY_SDR_PLUGIN_PATH = "${pkgs.soapysdrplay}/${pkgs.soapysdr.searchPath}";
         # Noise ON/OFF alerts (see Detector in hf-noise-log.py). Apprise config
         # key "home", tag "ha" = Home Assistant only (not its slack/email URLs).
-        HF_NOISE_APPRISE = "https://apprise.jevy.org/notify/home";
+        # Alerts OFF since 2026-12-23 (logging only, until the RT-950 Pro arrives).
+        # To turn them back on, set:
+        #   HF_NOISE_APPRISE = "https://apprise.jevy.org/notify/home";
+        HF_NOISE_APPRISE = "";
         HF_NOISE_APPRISE_TAG = "ha";
       };
       report = pkgs.writeShellScriptBin "hf-noise-report" ''
